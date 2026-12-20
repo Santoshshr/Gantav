@@ -15,6 +15,7 @@ const NAV_ITEMS = [
   { href: "/employer", label: "Organization Profile", exact: true },
   { href: "/employer/jobs", label: "Jobs", exact: false },
   { href: "/employer/applications", label: "Applications", exact: false },
+  { href: "/employer/team", label: "Team", exact: false },
   { href: "/employer/settings", label: "Settings", exact: false },
 ] as const;
 

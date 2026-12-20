@@ -198,3 +198,68 @@ class EmployerOrganizationAuditLogAdmin(AppendOnlyReadOnlyAdminMixin, admin.Mode
     )
 
 
+
+
+
+from apps.employers.models import EmployerInvitation, EmployerMembershipAuditLog  # noqa: E402
+
+
+@admin.register(EmployerInvitation)
+class EmployerInvitationAdmin(AppendOnlyReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = (
+        "organization",
+        "invited_email",
+        "role",
+        "status",
+        "resend_count",
+        "expires_at",
+        "created_at",
+    )
+    list_filter = ("status", "role")
+    search_fields = ("organization__name", "invited_email", "invited_by__email")
+    exclude = ("token_hash",)
+    readonly_fields = (
+        "id",
+        "organization",
+        "invited_email",
+        "role",
+        "status",
+        "invited_by",
+        "accepted_by",
+        "expires_at",
+        "accepted_at",
+        "revoked_at",
+        "last_sent_at",
+        "resend_count",
+        "created_at",
+        "updated_at",
+    )
+
+
+@admin.register(EmployerMembershipAuditLog)
+class EmployerMembershipAuditLogAdmin(AppendOnlyReadOnlyAdminMixin, admin.ModelAdmin):
+    list_display = (
+        "organization",
+        "action",
+        "target_email",
+        "from_role",
+        "to_role",
+        "actor",
+        "created_at",
+    )
+    list_filter = ("action",)
+    search_fields = ("organization__name", "actor__email", "target_email")
+    readonly_fields = (
+        "id",
+        "organization",
+        "actor",
+        "target_user",
+        "invitation",
+        "action",
+        "target_email",
+        "from_role",
+        "to_role",
+        "reason",
+        "created_at",
+        "updated_at",
+    )

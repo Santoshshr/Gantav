@@ -201,3 +201,143 @@ class EmployerMembership(TimeStampedUUIDModel):
     def __str__(self) -> str:
         return f"{self.user_id} -> {self.organization_id} ({self.role})"
 
+
+
+
+class EmployerInvitationStatus(models.TextChoices):
+    PENDING = "PENDING", "Pending"
+    ACCEPTED = "ACCEPTED", "Accepted"
+    REVOKED = "REVOKED", "Revoked"
+    EXPIRED = "EXPIRED", "Expired"
+
+
+class MembershipAuditAction(models.TextChoices):
+    INVITE_CREATED = "INVITE_CREATED", "Invite Created"
+    INVITE_RESENT = "INVITE_RESENT", "Invite Resent"
+    INVITE_REVOKED = "INVITE_REVOKED", "Invite Revoked"
+    INVITE_ACCEPTED = "INVITE_ACCEPTED", "Invite Accepted"
+    MEMBER_ROLE_CHANGED = "MEMBER_ROLE_CHANGED", "Member Role Changed"
+    MEMBER_REMOVED = "MEMBER_REMOVED", "Member Removed"
+    MEMBER_LEFT = "MEMBER_LEFT", "Member Left"
+    OWNERSHIP_TRANSFERRED = "OWNERSHIP_TRANSFERRED", "Ownership Transferred"
+
+
+class EmployerInvitation(TimeStampedUUIDModel):
+    """Organization-scoped employer team invitation with hashed single-use token."""
+
+    organization = models.ForeignKey(
+        EmployerOrganization,
+        on_delete=models.CASCADE,
+        related_name="invitations",
+    )
+    invited_email = models.EmailField(max_length=254, db_index=True)
+    role = models.CharField(
+        max_length=20,
+        choices=MembershipRole.choices,
+        default=MembershipRole.RECRUITER,
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=EmployerInvitationStatus.choices,
+        default=EmployerInvitationStatus.PENDING,
+        db_index=True,
+    )
+    token_hash = models.CharField(max_length=64, unique=True)
+    invited_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="sent_employer_invitations",
+    )
+    accepted_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="accepted_employer_invitations",
+    )
+    expires_at = models.DateTimeField(db_index=True)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    last_sent_at = models.DateTimeField(null=True, blank=True)
+    resend_count = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        db_table = "employers_invitation"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["organization", "invited_email"],
+                condition=Q(status=EmployerInvitationStatus.PENDING),
+                name="unique_pending_org_invitation_email",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=EmployerInvitationStatus.ACCEPTED)
+                | Q(accepted_at__isnull=False),
+                name="inv_accepted_requires_timestamp",
+            ),
+            models.CheckConstraint(
+                condition=~Q(status=EmployerInvitationStatus.REVOKED)
+                | Q(revoked_at__isnull=False),
+                name="inv_revoked_requires_timestamp",
+            ),
+        ]
+        indexes = [
+            models.Index(
+                fields=["organization", "status", "-created_at"],
+                name="emp_inv_org_status_created_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization_id}: {self.invited_email} ({self.role}, {self.status})"
+
+
+class EmployerMembershipAuditLog(AppendOnlyModelMixin, TimeStampedUUIDModel):
+    """Append-only audit trail for employer team invitations and membership changes."""
+
+    organization = models.ForeignKey(
+        EmployerOrganization,
+        on_delete=models.PROTECT,
+        related_name="membership_audit_logs",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.PROTECT,
+        related_name="employer_membership_audit_actions",
+    )
+    target_user = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="employer_membership_audit_targets",
+    )
+    invitation = models.ForeignKey(
+        EmployerInvitation,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="audit_logs",
+    )
+    action = models.CharField(
+        max_length=32,
+        choices=MembershipAuditAction.choices,
+        db_index=True,
+    )
+    target_email = models.EmailField(max_length=254, blank=True, default="")
+    from_role = models.CharField(max_length=20, blank=True, default="")
+    to_role = models.CharField(max_length=20, blank=True, default="")
+    reason = models.TextField(max_length=500, blank=True, default="")
+
+    class Meta:
+        db_table = "employers_membership_audit_log"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(
+                fields=["organization", "-created_at"],
+                name="emp_mem_audit_org_created_idx",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.organization_id}: {self.action} ({self.target_email})"

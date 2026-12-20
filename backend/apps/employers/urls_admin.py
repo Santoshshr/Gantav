@@ -8,11 +8,13 @@ from .views_admin import (
     AdminEmployerReinstateView,
     AdminEmployerRejectView,
     AdminEmployerSuspendView,
+    AdminEmployerTeamView,
 )
 
 urlpatterns = [
     path("", AdminEmployerListView.as_view(), name="admin-employer-list"),
     path("<uuid:org_id>/", AdminEmployerDetailView.as_view(), name="admin-employer-detail"),
+    path("<uuid:org_id>/team/", AdminEmployerTeamView.as_view(), name="admin-employer-team"),
     path(
         "<uuid:org_id>/approve/",
         AdminEmployerApproveView.as_view(),

@@ -306,6 +306,19 @@ def _build_org_moderation_plans(event: ApplicationOutboxEvent) -> list[PlannedNo
         )
         footer_note = "Sign in to GANTAV to review your organization workspace."
         template_key = "organization_reinstated"
+    elif event.event_type == OutboxEventType.EMPLOYER_INVITATION_ACCEPTED:
+        accepted_email = str(payload.get("accepted_by_email") or "").strip()
+        accepted_role = str(payload.get("role") or "RECRUITER")
+        subject = f"Team invitation accepted: {org.name}"
+        summary_line = f"{accepted_email or 'A team member'} joined {org.name} as {accepted_role}."
+        detail_rows = (
+            ("Organization", org.name),
+            ("Member", accepted_email or "Verified Employer"),
+            ("Role", accepted_role),
+        )
+        footer_note = "Review team memberships in your GANTAV Employer workspace."
+        template_key = "employer_invitation_accepted"
+        org_url = _canonical_frontend_url("/employer/team")
     else:
         return []
 
@@ -877,6 +890,41 @@ def process_claimed_outbox_event(
     if event.lease_expires_at is None or event.lease_expires_at <= now:
         logger.warning("Aborting outbox processing for event=%s: lease expired.", event_id)
         return "LEASE_LOST"
+
+    if event.event_type in (
+        OutboxEventType.EMPLOYER_INVITATION_SENT,
+        OutboxEventType.EMPLOYER_INVITATION_RESENT,
+        OutboxEventType.EMPLOYER_INVITATION_REVOKED,
+    ):
+        from apps.employers.outbox_delivery import deliver_employer_invitation_outbox_event
+
+        try:
+            deliver_employer_invitation_outbox_event(event)
+            return "SENT"
+        except (RetryableEmailError, EmailConfigurationError, EmailDeliveryError) as exc:
+            event.attempt_count += 1
+            event.last_error = str(exc)[:500]
+            if event.attempt_count >= event.max_attempts:
+                event.status = OutboxEventStatus.DEAD_LETTER
+            else:
+                event.status = OutboxEventStatus.PENDING
+                event.next_attempt_at = compute_next_attempt_at(
+                    attempt_number=event.attempt_count, now=timezone.now()
+                )
+            event.locked_by = ""
+            event.lease_expires_at = None
+            event.save(
+                update_fields=[
+                    "attempt_count",
+                    "last_error",
+                    "status",
+                    "next_attempt_at",
+                    "locked_by",
+                    "lease_expires_at",
+                    "updated_at",
+                ]
+            )
+            return "FAILED"
 
     plans = _build_plans_for_event(event)
     has_retryable_failure = False

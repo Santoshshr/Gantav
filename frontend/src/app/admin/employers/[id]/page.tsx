@@ -9,8 +9,10 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import {
   ApiError,
   type AdminEmployerOrganizationDetail,
+  type AdminEmployerTeamResponse,
   extractApiErrorMessage,
   fetchAdminEmployerDetail,
+  fetchAdminEmployerTeam,
   moderateAdminEmployer,
 } from "@/lib/api";
 
@@ -22,6 +24,8 @@ export default function AdminEmployerDetailPage() {
   const { verifySessionOnAuthError } = useAuth();
 
   const [org, setOrg] = useState<AdminEmployerOrganizationDetail | null>(null);
+  const [team, setTeam] = useState<AdminEmployerTeamResponse | null>(null);
+  const [teamError, setTeamError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -36,6 +40,14 @@ export default function AdminEmployerDetailPage() {
     try {
       const res = await fetchAdminEmployerDetail(orgId);
       setOrg(res);
+      try {
+        const teamRes = await fetchAdminEmployerTeam(orgId);
+        setTeam(teamRes);
+        setTeamError(null);
+      } catch (tErr) {
+        setTeam(null);
+        setTeamError(extractApiErrorMessage(tErr, "Unable to load team details."));
+      }
     } catch (err) {
       if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
         setOrg(null);
@@ -231,6 +243,63 @@ export default function AdminEmployerDetailPage() {
             {org.suspension_reason && (
               <div className="mt-4 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-900">
                 <span className="font-semibold">Suspension reason:</span> {org.suspension_reason}
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-5 py-3.5">
+              <h2 className="text-sm font-semibold text-slate-900">
+                Team Members &amp; Invitations (Read-Only)
+              </h2>
+              <p className="text-xs text-slate-500">
+                Active organization memberships and invitation states.
+              </p>
+            </div>
+            {teamError ? (
+              <p role="alert" className="px-5 py-4 text-xs text-rose-700">
+                {teamError}
+              </p>
+            ) : !team ? (
+              <p className="px-5 py-4 text-xs text-slate-500">Loading team summary...</p>
+            ) : (
+              <div className="grid grid-cols-1 gap-4 p-5 md:grid-cols-2">
+                <div>
+                  <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
+                    Active Members ({team.members.length})
+                  </h3>
+                  {team.members.length === 0 ? (
+                    <p className="mt-2 text-xs text-slate-500">No active members.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-slate-100 text-xs">
+                      {team.members.map((m) => (
+                        <li key={m.id} className="flex items-center justify-between py-2">
+                          <span className="text-slate-800">{m.email}</span>
+                          <AdminStatusBadge status={m.role} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3 className="text-xs font-semibold tracking-wide text-slate-600 uppercase">
+                    Invitations ({team.invitations.length})
+                  </h3>
+                  {team.invitations.length === 0 ? (
+                    <p className="mt-2 text-xs text-slate-500">No invitations recorded.</p>
+                  ) : (
+                    <ul className="mt-2 divide-y divide-slate-100 text-xs">
+                      {team.invitations.map((inv) => (
+                        <li key={inv.id} className="flex items-center justify-between gap-2 py-2">
+                          <span className="truncate text-slate-800">
+                            {inv.invited_email} ({inv.role})
+                          </span>
+                          <AdminStatusBadge status={inv.status} />
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
               </div>
             )}
           </section>

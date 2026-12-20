@@ -265,3 +265,53 @@ class AdminEmployerAuditLogListView(APIView):
         serializer = AdminEmployerAuditLogSerializer(page, many=True)
         return paginator.get_paginated_response(serializer.data)
 
+
+
+
+class AdminEmployerTeamView(APIView):
+    """Superadmin read-only team members, invitations, and membership audit view."""
+
+    permission_classes = [IsSuperAdmin]
+
+    @extend_schema(
+        summary="Inspect employer organization team, invitations, and membership audit (read-only)",
+        tags=["Employers (Admin)"],
+    )
+    def get(self, request: Request, org_id: UUID) -> Response:
+        from apps.employers.models import EmployerInvitation, EmployerMembership, EmployerMembershipAuditLog
+        from apps.employers.serializers_team import (
+            EmployerInvitationSerializer,
+            EmployerMembershipAuditLogSerializer,
+            TeamMemberSerializer,
+        )
+
+        org = EmployerOrganization.objects.filter(id=org_id).first()
+        if not org:
+            return Response({"detail": "Organization not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        members = list(
+            EmployerMembership.objects.select_related("user")
+            .filter(organization=org, is_active=True)
+            .order_by("created_at")[:50]
+        )
+        invitations = list(
+            EmployerInvitation.objects.select_related("invited_by", "accepted_by")
+            .filter(organization=org)
+            .order_by("-created_at")[:50]
+        )
+        audit_logs = list(
+            EmployerMembershipAuditLog.objects.select_related("actor")
+            .filter(organization=org)
+            .order_by("-created_at")[:25]
+        )
+        return Response(
+            {
+                "organization_id": str(org.id),
+                "members": TeamMemberSerializer(members, many=True).data,
+                "invitations": EmployerInvitationSerializer(invitations, many=True).data,
+                "membership_audit_logs": EmployerMembershipAuditLogSerializer(
+                    audit_logs, many=True
+                ).data,
+            },
+            status=status.HTTP_200_OK,
+        )

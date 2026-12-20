@@ -2327,3 +2327,147 @@ export async function fetchAdminAuditLogs(params: {
     `/api/v1/admin/audit-logs/${suffix}`,
   );
 }
+
+
+// ---------------------------------------------------------------------------
+// Employer Team Invitations & Membership APIs (Phase 7.2.3)
+// ---------------------------------------------------------------------------
+
+export type EmployerInvitationStatus = "PENDING" | "ACCEPTED" | "REVOKED" | "EXPIRED";
+
+export interface TeamMemberItem {
+  id: string;
+  user_id: string;
+  email: string;
+  full_name: string;
+  role: MembershipRole;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EmployerInvitationItem {
+  id: string;
+  organization_id: string;
+  invited_email: string;
+  role: MembershipRole;
+  status: EmployerInvitationStatus;
+  invited_by_email: string;
+  accepted_by_email: string | null;
+  expires_at: string;
+  accepted_at: string | null;
+  revoked_at: string | null;
+  last_sent_at: string | null;
+  resend_count: number;
+  created_at: string;
+}
+
+export async function fetchOrgMembers(
+  orgId: string,
+): Promise<PaginatedResponse<TeamMemberItem>> {
+  return apiRequest<PaginatedResponse<TeamMemberItem>>(
+    `/api/v1/profiles/employer/organizations/${orgId}/members/`,
+  );
+}
+
+export async function updateOrgMemberRole(
+  orgId: string,
+  membershipId: string,
+  role: MembershipRole,
+): Promise<TeamMemberItem> {
+  return apiRequest<TeamMemberItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/members/${membershipId}/`,
+    { method: "PATCH", body: JSON.stringify({ role }) },
+  );
+}
+
+export async function removeOrgMember(
+  orgId: string,
+  membershipId: string,
+): Promise<TeamMemberItem> {
+  return apiRequest<TeamMemberItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/members/${membershipId}/`,
+    { method: "DELETE" },
+  );
+}
+
+export async function leaveEmployerOrganization(orgId: string): Promise<TeamMemberItem> {
+  return apiRequest<TeamMemberItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/leave/`,
+    { method: "POST" },
+  );
+}
+
+export async function fetchOrgInvitations(
+  orgId: string,
+  statusFilter = "ALL",
+): Promise<PaginatedResponse<EmployerInvitationItem>> {
+  const qs = statusFilter && statusFilter !== "ALL" ? `?status=${statusFilter}` : "";
+  return apiRequest<PaginatedResponse<EmployerInvitationItem>>(
+    `/api/v1/profiles/employer/organizations/${orgId}/invitations/${qs}`,
+  );
+}
+
+export async function createOrgInvitation(
+  orgId: string,
+  email: string,
+  role: MembershipRole,
+): Promise<EmployerInvitationItem> {
+  return apiRequest<EmployerInvitationItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/invitations/`,
+    { method: "POST", body: JSON.stringify({ email, role }) },
+  );
+}
+
+export async function resendOrgInvitation(
+  orgId: string,
+  invId: string,
+): Promise<EmployerInvitationItem> {
+  return apiRequest<EmployerInvitationItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/invitations/${invId}/resend/`,
+    { method: "POST" },
+  );
+}
+
+export async function revokeOrgInvitation(
+  orgId: string,
+  invId: string,
+): Promise<EmployerInvitationItem> {
+  return apiRequest<EmployerInvitationItem>(
+    `/api/v1/profiles/employer/organizations/${orgId}/invitations/${invId}/revoke/`,
+    { method: "POST" },
+  );
+}
+
+export async function acceptEmployerInvitation(
+  token: string,
+): Promise<{ organization_id: string; membership: TeamMemberItem }> {
+  return apiRequest<{ organization_id: string; membership: TeamMemberItem }>(
+    "/api/v1/profiles/employer/invitations/accept/",
+    { method: "POST", body: JSON.stringify({ token }) },
+  );
+}
+
+
+export interface AdminEmployerTeamResponse {
+  organization_id: string;
+  members: TeamMemberItem[];
+  invitations: EmployerInvitationItem[];
+  membership_audit_logs: {
+    id: string;
+    organization_id: string;
+    action: string;
+    actor_email: string;
+    target_email: string;
+    from_role: string;
+    to_role: string;
+    reason: string;
+    created_at: string;
+  }[];
+}
+
+export async function fetchAdminEmployerTeam(
+  orgId: string,
+): Promise<AdminEmployerTeamResponse> {
+  return apiRequest<AdminEmployerTeamResponse>(`/api/v1/admin/employers/${orgId}/team/`);
+}

@@ -12,6 +12,7 @@ const mockVerifySessionOnAuthError = vi.fn();
 const mockFetchAdminOverview = vi.fn();
 const mockFetchAdminEmployers = vi.fn();
 const mockFetchAdminEmployerDetail = vi.fn();
+const mockFetchAdminEmployerTeam = vi.fn();
 const mockModerateAdminEmployer = vi.fn();
 const mockFetchAdminJobs = vi.fn();
 let mockSearchParams = new URLSearchParams();
@@ -39,6 +40,7 @@ vi.mock("@/lib/api", async (importOriginal) => {
     fetchAdminOverview: (...args: unknown[]) => mockFetchAdminOverview(...args),
     fetchAdminEmployers: (...args: unknown[]) => mockFetchAdminEmployers(...args),
     fetchAdminEmployerDetail: (...args: unknown[]) => mockFetchAdminEmployerDetail(...args),
+    fetchAdminEmployerTeam: (...args: unknown[]) => mockFetchAdminEmployerTeam(...args),
     moderateAdminEmployer: (...args: unknown[]) => mockModerateAdminEmployer(...args),
     fetchAdminJobs: (...args: unknown[]) => mockFetchAdminJobs(...args),
   };
@@ -48,6 +50,12 @@ describe("Superadmin Dashboard (Phase 7.2.3.1 & 7.2.3.1.1)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockSearchParams = new URLSearchParams();
+    mockFetchAdminEmployerTeam.mockResolvedValue({
+      organization_id: "11111111-1111-1111-1111-111111111111",
+      members: [],
+      invitations: [],
+      membership_audit_logs: [],
+    });
   });
 
   it("routes SUPERADMIN role to /admin", () => {
