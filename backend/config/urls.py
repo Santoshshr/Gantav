@@ -7,6 +7,8 @@ from drf_spectacular.views import (
     SpectacularSwaggerView,
 )
 
+from apps.core.views_admin import AdminOverviewView
+from apps.employers.views_admin import AdminEmployerAuditLogListView
 from apps.notifications.views_webhooks import BrevoWebhookView
 
 urlpatterns = [
@@ -23,6 +25,9 @@ urlpatterns = [
     path("api/v1/webhooks/brevo/", BrevoWebhookView.as_view(), name="brevo-webhook"),
     path("api/v1/employer/jobs/", include("apps.jobs.urls_employer")),
     path("api/v1/employer/", include("apps.applications.urls_employer")),
+    path("api/v1/admin/overview/", AdminOverviewView.as_view(), name="admin-overview"),
+    path("api/v1/admin/employers/", include("apps.employers.urls_admin")),
+    path("api/v1/admin/audit-logs/", AdminEmployerAuditLogListView.as_view(), name="admin-audit-logs"),
     path("api/v1/admin/jobs/", include("apps.jobs.urls_admin")),
     path("api/v1/schema/", SpectacularAPIView.as_view(), name="schema"),
     path("api/v1/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),

@@ -151,6 +151,9 @@ class EmployerJobSerializer(serializers.ModelSerializer, _LocationSummaryMixin):
 
     organization_id = serializers.UUIDField(source="organization.id", read_only=True)
     organization_name = serializers.CharField(source="organization.name", read_only=True)
+    organization_verification_status = serializers.CharField(
+        source="organization.verification_status", read_only=True
+    )
     category = JobCategorySerializer(read_only=True)
     skills = SkillSerializer(many=True, read_only=True)
     location = serializers.SerializerMethodField()
@@ -161,6 +164,7 @@ class EmployerJobSerializer(serializers.ModelSerializer, _LocationSummaryMixin):
             "id",
             "organization_id",
             "organization_name",
+            "organization_verification_status",
             "title",
             "slug",
             "summary",

@@ -11,17 +11,18 @@ interface RequireAuthProps {
 }
 
 export function getDashboardPathForRole(role: UserRole): string {
+  if (role === "SUPERADMIN") return "/admin";
   if (role === "EMPLOYER") return "/employer";
   if (role === "JOB_SEEKER") return "/seeker";
   return "/";
 }
 
-export type AllowedSettingsRedirect = "/seeker/settings" | "/employer/settings" | "/";
+export type AllowedSettingsRedirect = "/seeker/settings" | "/employer/settings" | "/admin" | "/";
 
 export function getSettingsPathForRole(role?: UserRole | null): AllowedSettingsRedirect | "/login" {
   if (role === "EMPLOYER") return "/employer/settings";
   if (role === "JOB_SEEKER") return "/seeker/settings";
-  if (role === "SUPERADMIN") return "/";
+  if (role === "SUPERADMIN") return "/admin";
   return "/login";
 }
 

@@ -2139,3 +2139,191 @@ export async function changePassword(
     }),
   });
 }
+
+
+// ---------------------------------------------------------------------------
+// Superadmin Dashboard APIs (Phase 7.2.3.1)
+// ---------------------------------------------------------------------------
+
+export type OrganizationVerificationStatus = "PENDING" | "VERIFIED" | "REJECTED" | "SUSPENDED";
+export type OrganizationAuditAction = "APPROVE" | "REJECT" | "SUSPEND" | "REINSTATE" | "RESUBMIT";
+
+export interface AdminEmployerAuditLog {
+  id: string;
+  organization_id: string;
+  organization_name: string;
+  action: OrganizationAuditAction;
+  from_status: OrganizationVerificationStatus;
+  to_status: OrganizationVerificationStatus;
+  actor_email: string;
+  reason: string;
+  created_at: string;
+}
+
+export interface AdminOverviewMetrics {
+  total_candidates: number;
+  total_organizations: number;
+  pending_verifications: number;
+  verified_organizations: number;
+  suspended_organizations: number;
+  pending_jobs: number;
+  published_jobs: number;
+  total_applications: number;
+}
+
+export interface AdminOverviewResponse {
+  metrics: AdminOverviewMetrics;
+  recent_employer_audit_logs: AdminEmployerAuditLog[];
+}
+
+export interface AdminEmployerOrganizationListItem {
+  id: string;
+  name: string;
+  slug: string;
+  legal_name: string;
+  registration_number: string;
+  industry: string;
+  website: string;
+  headquarters_location: string;
+  verification_status: OrganizationVerificationStatus;
+  verified_at: string | null;
+  verified_by_email: string | null;
+  suspended_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AdminEmployerOrganizationDetail extends AdminEmployerOrganizationListItem {
+  description: string;
+  contact_email: string;
+  contact_phone: string;
+  rejection_reason: string;
+  suspension_reason: string;
+  suspended_from_status: OrganizationVerificationStatus | "";
+  audit_logs: AdminEmployerAuditLog[];
+}
+
+export interface PaginatedResponse<T> {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+}
+
+export interface AdminJobModerationItem {
+  id: string;
+  title: string;
+  slug: string;
+  status: string;
+  organization?: string;
+  organization_id?: string;
+  organization_name?: string;
+  organization_verification_status?: OrganizationVerificationStatus;
+  employment_type?: string;
+  work_mode?: string;
+  created_at: string;
+  updated_at?: string;
+}
+
+export async function fetchAdminOverview(): Promise<AdminOverviewResponse> {
+  return apiRequest<AdminOverviewResponse>("/api/v1/admin/overview/");
+}
+
+export async function fetchAdminEmployers(params: {
+  verification_status?: string;
+  q?: string;
+  page?: number;
+} = {}): Promise<PaginatedResponse<AdminEmployerOrganizationListItem>> {
+  const qs = new URLSearchParams();
+  if (params.verification_status && params.verification_status !== "ALL") {
+    qs.set("verification_status", params.verification_status);
+  }
+  if (params.q && params.q.trim()) {
+    qs.set("q", params.q.trim());
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest<PaginatedResponse<AdminEmployerOrganizationListItem>>(
+    `/api/v1/admin/employers/${suffix}`,
+  );
+}
+
+export async function fetchAdminEmployerDetail(
+  orgId: string,
+): Promise<AdminEmployerOrganizationDetail> {
+  return apiRequest<AdminEmployerOrganizationDetail>(`/api/v1/admin/employers/${orgId}/`);
+}
+
+export async function moderateAdminEmployer(
+  orgId: string,
+  action: "approve" | "reject" | "suspend" | "reinstate",
+  reason = "",
+): Promise<AdminEmployerOrganizationDetail> {
+  return apiRequest<AdminEmployerOrganizationDetail>(
+    `/api/v1/admin/employers/${orgId}/${action}/`,
+    {
+      method: "POST",
+      body: JSON.stringify({ reason }),
+    },
+  );
+}
+
+export async function fetchAdminJobs(params: {
+  status?: string;
+  page?: number;
+} = {}): Promise<PaginatedResponse<AdminJobModerationItem>> {
+  const qs = new URLSearchParams();
+  if (params.status) {
+    qs.set("status", params.status);
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest<PaginatedResponse<AdminJobModerationItem>>(
+    `/api/v1/admin/jobs/${suffix}`,
+  );
+}
+
+export async function approveAdminJob(
+  jobId: string,
+  reason = "",
+): Promise<AdminJobModerationItem> {
+  return apiRequest<AdminJobModerationItem>(`/api/v1/admin/jobs/${jobId}/approve/`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function rejectAdminJob(
+  jobId: string,
+  reason: string,
+): Promise<AdminJobModerationItem> {
+  return apiRequest<AdminJobModerationItem>(`/api/v1/admin/jobs/${jobId}/reject/`, {
+    method: "POST",
+    body: JSON.stringify({ reason }),
+  });
+}
+
+export async function fetchAdminAuditLogs(params: {
+  action?: string;
+  organization_id?: string;
+  page?: number;
+} = {}): Promise<PaginatedResponse<AdminEmployerAuditLog>> {
+  const qs = new URLSearchParams();
+  if (params.action && params.action !== "ALL") {
+    qs.set("action", params.action);
+  }
+  if (params.organization_id && params.organization_id.trim()) {
+    qs.set("organization_id", params.organization_id.trim());
+  }
+  if (params.page && params.page > 1) {
+    qs.set("page", String(params.page));
+  }
+  const suffix = qs.toString() ? `?${qs.toString()}` : "";
+  return apiRequest<PaginatedResponse<AdminEmployerAuditLog>>(
+    `/api/v1/admin/audit-logs/${suffix}`,
+  );
+}
