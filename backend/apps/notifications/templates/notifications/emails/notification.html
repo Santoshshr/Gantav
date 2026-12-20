@@ -1,0 +1,27 @@
+{% extends "notifications/emails/base.html" %}
+{% block content %}
+<p style="margin:0 0 12px 0;">Hello {{ recipient_name }},</p>
+<p style="margin:0 0 16px 0;">{{ summary_line }}</p>
+
+{% if detail_rows %}
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 18px 0;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px;">
+  {% for label, value in detail_rows %}
+  <tr>
+    <td style="padding:8px 12px;font-size:13px;color:#475569;width:38%;vertical-align:top;"><strong>{{ label }}</strong></td>
+    <td style="padding:8px 12px;font-size:13px;color:#0f172a;vertical-align:top;">{{ value }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endif %}
+
+{% if action_url %}
+<p style="margin:0 0 16px 0;">
+  <a href="{{ action_url }}" style="display:inline-block;padding:10px 18px;background-color:#0f172a;color:#ffffff;text-decoration:none;border-radius:8px;font-weight:600;font-size:13px;">{{ action_label }}</a>
+</p>
+{% endif %}
+
+{% if footer_note %}
+<p style="margin:0;font-size:12px;color:#64748b;">{{ footer_note }}</p>
+{% endif %}
+{% endblock %}
+

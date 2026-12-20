@@ -1,0 +1,9 @@
+GANTAV
+======
+
+{% block content %}{% endblock %}
+
+--
+This is an automated transactional notification from GANTAV.
+Sign in to your GANTAV account to view full application details securely.
+

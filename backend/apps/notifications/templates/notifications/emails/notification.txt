@@ -1,0 +1,12 @@
+{% extends "notifications/emails/base.txt" %}
+{% block content %}Hello {{ recipient_name }},
+
+{{ summary_line }}
+{% if detail_rows %}
+{% for label, value in detail_rows %}- {{ label }}: {{ value }}
+{% endfor %}{% endif %}{% if action_url %}
+{{ action_label }}: {{ action_url }}
+{% endif %}{% if footer_note %}
+{{ footer_note }}
+{% endif %}{% endblock %}
+
